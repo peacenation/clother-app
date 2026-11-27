@@ -1,24 +1,53 @@
-import { createAuthMiddleware } from "better-auth/api";
+import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { NextResponse } from "next/server";
 
-const authMiddleware = createAuthMiddleware(auth);
+export default async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
 
-export default authMiddleware(async (ctx) => {
-  // Protect project/admin paths
   const protectedPaths = ["/dashboard", "/projects", "/settings", "/admin"];
-  if (protectedPaths.some((p) => ctx.nextUrl.pathname.startsWith(p))) {
-    if (!ctx.session) {
-      return NextResponse.redirect(new URL("/login?cb=" + ctx.nextUrl.pathname, ctx.nextUrl));
+  const isProtected = protectedPaths.some(
+    (path) => pathname === path || pathname.startsWith(path + "/")
+  );
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+
+  if (!isProtected && !isAuthPage) {
+    return NextResponse.next();
+  }
+
+  try {
+    const session = await auth.api.getSession({
+      headers: request.headers,
+    });
+
+    if (isProtected && !session?.user) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("cb", pathname);
+      return NextResponse.redirect(loginUrl);
     }
+
+    if (isAuthPage && session?.user) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
+
+    return NextResponse.next();
+  } catch (error) {
+    console.error("Authentication middleware error:", error);
+
+    if (isProtected) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+
+    return NextResponse.next();
   }
-  // Redirect signed-in users away from auth pages
-  if ((ctx.nextUrl.pathname === "/login" || ctx.nextUrl.pathname === "/signup") && ctx.session) {
-    return NextResponse.redirect(new URL("/dashboard", ctx.nextUrl));
-  }
-  return NextResponse.next();
-});
+}
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/projects/:path*", "/settings/:path*", "/admin/:path*", "/login", "/signup"],
+  matcher: [
+    "/dashboard/:path*",
+    "/projects/:path*",
+    "/settings/:path*",
+    "/admin/:path*",
+    "/login",
+    "/signup",
+  ],
 };

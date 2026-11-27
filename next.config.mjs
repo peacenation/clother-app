@@ -1,7 +1,6 @@
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
-  // Self-hosted on local device (no Vercel): `npm run build && npm start`
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Self-hosted deployment
   output: "standalone",
 };
 

@@ -126,6 +126,16 @@ export const adminAudit = pgTable("admin_audit", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// ---------- Project messages ----------
+export const messages = pgTable("messages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  senderId: text("sender_id").notNull().references(() => user.id),
+  body: text("body").notNull(),
+  attachmentUrl: text("attachment_url"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // ---------- Notifications (NTF-01 to NTF-03) ----------
 export const notificationType = pgEnum("notification_type", [
   "new_message", "quote_sent", "quote_accepted", "payment_received",

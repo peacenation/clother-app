@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { payments, quotes } from "@/drizzle/schema";
+import { payments } from "@/drizzle/schema";
 import { eq } from "drizzle-orm";
 import { createIntent } from "@/lib/payments/flutterwave";
 

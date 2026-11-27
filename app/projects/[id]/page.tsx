@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession } from "better-auth/react";
+import { useSession } from "../../../lib/auth-client";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import NotificationBell from "@/components/NotificationBell";
@@ -93,7 +93,7 @@ export default function CustomerProjectPage() {
             placeholder="Write a message…"
             rows={1}
             className="flex-1 border border-line rounded-lg p-3 text-sm focus:outline-none focus:border-wine-500 resize-none"
-            maxLength="1000"
+            maxLength={1000}
           />
           <button
             type="submit"

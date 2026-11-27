@@ -13,6 +13,13 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const projectId = searchParams.get("projectId");
 
+  if (!projectId) {
+    return NextResponse.json(
+      { error: "projectId is required" },
+      { status: 400 }
+    );
+  }
+
   // TODO: verify user is project participant or admin
   const rows = await db
     .select()
@@ -57,7 +64,7 @@ export async function POST(req: Request) {
     .limit(1);
   const senderName = sender[0]?.name ?? sender[0]?.email ?? "Studio";
 
-  for (const recipientId of recipientIds) {
+  for (const recipientId of Array.from(recipientIds)) {
     await createNotification({
       recipientId,
       type: "new_message",
@@ -70,7 +77,7 @@ export async function POST(req: Request) {
     if (prefs && isEmailEnabled("new_message", prefs)) {
       await sendNotificationEmail(
         prefs.email!,
-        prefs.name,
+        prefs.name ?? undefined,
         "new_message",
         "New message",
         `${senderName} sent you a message on your project.`,

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { notifications } from "@/drizzle/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export async function GET(req: Request) {
   const session = await auth.api.getSession({
@@ -27,8 +27,12 @@ export async function GET(req: Request) {
   const unread = await db
     .select({ count: notifications.id })
     .from(notifications)
-    .where(eq(notifications.recipientId, session.user.id))
-    .where(eq(notifications.read, false));
+    .where(
+      and(
+        eq(notifications.recipientId, session.user.id),
+        eq(notifications.read, false)
+      )
+    );
 
   return NextResponse.json({ notifications: rows, unreadCount: unread.length });
 }
@@ -48,14 +52,22 @@ export async function PATCH(req: Request) {
     await db
       .update(notifications)
       .set({ read: true, readAt: new Date() })
-      .where(eq(notifications.recipientId, session.user.id))
-      .where(eq(notifications.read, false));
+      .where(
+        and(
+          eq(notifications.recipientId, session.user.id),
+          eq(notifications.read, false)
+        )
+      );
   } else if (notificationId) {
     await db
       .update(notifications)
       .set({ read: true, readAt: new Date() })
-      .where(eq(notifications.id, notificationId))
-      .where(eq(notifications.recipientId, session.user.id));
+      .where(
+        and(
+          eq(notifications.id, notificationId),
+          eq(notifications.recipientId, session.user.id)
+        )
+      );
   }
 
   return NextResponse.json({ ok: true });

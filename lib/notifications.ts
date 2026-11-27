@@ -30,8 +30,12 @@ export async function getUnreadCount(userId: string): Promise<number> {
   const result = await db
     .select({ count: notifications.id })
     .from(notifications)
-    .where(eq(notifications.recipientId, userId))
-    .where(eq(notifications.read, false));
+    .where(
+      and(
+        eq(notifications.recipientId, userId),
+        eq(notifications.read, false)
+      )
+    );
   return result.length;
 }
 
@@ -48,16 +52,24 @@ export async function markRead(notificationId: string, userId: string) {
   await db
     .update(notifications)
     .set({ read: true, readAt: new Date() })
-    .where(eq(notifications.id, notificationId))
-    .where(eq(notifications.recipientId, userId));
+    .where(
+      and(
+        eq(notifications.id, notificationId),
+        eq(notifications.recipientId, userId)
+      )
+    );
 }
 
 export async function markAllRead(userId: string) {
   await db
     .update(notifications)
     .set({ read: true, readAt: new Date() })
-    .where(eq(notifications.recipientId, userId))
-    .where(eq(notifications.read, false));
+    .where(
+      and(
+        eq(notifications.recipientId, userId),
+        eq(notifications.read, false)
+      )
+    );
 }
 
 // Look up a user's notification prefs + contact info in one query.

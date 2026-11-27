@@ -7,7 +7,11 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const customerId = searchParams.get("customerId");
 
-  // TODO: verify customer owns these projects
+  if (!customerId) {
+    return NextResponse.json({ error: "customerId is required" }, { status: 400 });
+  }
+
+  // TODO: verify the authenticated customer owns these projects
   const rows = await db.select().from(projects).where(eq(projects.customerId, customerId));
   return NextResponse.json({ projects: rows });
 }
