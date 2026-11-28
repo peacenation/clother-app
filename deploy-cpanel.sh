@@ -30,11 +30,24 @@ step_start=$SECONDS
 step() { echo; echo "==> $1 (+$((SECONDS - step_start))s)"; }
 
 [[ -f "$APP_SOURCE/package.json" ]] || fail "package.json not found in $APP_SOURCE (set APP_SOURCE)."
-cd "$APP_SOURCE"
 
-# --- Log everything and refuse to run two deploys at once -------------------
-mkdir -p "$(dirname "$DEPLOY_LOG")"
-exec > >(tee -a "$DEPLOY_LOG") 2>&1
+# --- Run from a private copy, logging through a plain pipe ------------------
+# 1. DEPLOY_REF runs `git reset`, which can rewrite this file while bash is
+#    still reading it — so execute a temporary copy instead.
+# 2. CloudLinux CageFS has no /dev/fd, so `exec > >(tee ...)` fails there;
+#    a normal pipe into tee works everywhere.
+if [[ -z "${_DEPLOY_CHILD:-}" ]]; then
+  mkdir -p "$(dirname "$DEPLOY_LOG")"
+  self_copy="$(mktemp "${TMPDIR:-/tmp}/clother-deploy.XXXXXX")"
+  cp "${BASH_SOURCE[0]}" "$self_copy"
+  set +e
+  _DEPLOY_CHILD=1 bash "$self_copy" "$@" 2>&1 | tee -a "$DEPLOY_LOG"
+  status=${PIPESTATUS[0]}
+  rm -f "$self_copy"
+  exit "$status"
+fi
+
+cd "$APP_SOURCE"
 echo; echo "######## deploy $(date '+%Y-%m-%d %H:%M:%S')"
 if command -v flock >/dev/null; then
   exec 9>"$APP_SOURCE/.deploy.lock"
