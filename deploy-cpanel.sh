@@ -64,7 +64,10 @@ fi
 # Type-checking is the slowest part of `next build` on a throttled CPU. It is
 # safe to skip on the server when the same commit already passed `npm run typecheck`.
 # Usage: SKIP_TYPECHECK=1 bash deploy-cpanel.sh
-step "Building (SKIP_TYPECHECK=${SKIP_TYPECHECK:-0})"
+# Limit build workers: shared hosting caps processes per account and Next would
+# otherwise spawn one per server core (fails with `spawn ... EAGAIN`).
+export NEXT_BUILD_CPUS="${NEXT_BUILD_CPUS:-1}"
+step "Building (SKIP_TYPECHECK=${SKIP_TYPECHECK:-0}, NEXT_BUILD_CPUS=$NEXT_BUILD_CPUS)"
 NEXT_TELEMETRY_DISABLED=1 npm run build
 step "Build finished"
 

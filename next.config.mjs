@@ -1,5 +1,17 @@
+// Shared hosting (CloudLinux/cPanel) caps processes per account. Next spawns
+// one build worker per CPU core of the *whole server*, which hits that cap
+// (`spawn ... EAGAIN`). deploy-cpanel.sh sets NEXT_BUILD_CPUS=1; unset locally.
+const buildCpus = Number(process.env.NEXT_BUILD_CPUS) || undefined;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(buildCpus && {
+    experimental: {
+      cpus: buildCpus,
+      workerThreads: false,
+      webpackBuildWorker: false, // build in-process: one less child process
+    },
+  }),
   // Self-hosted deployment
   output: "standalone",
   // Server deploys can skip the slow type-check step (run `npm run typecheck`
