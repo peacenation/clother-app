@@ -36,17 +36,37 @@ fi
 command -v node >/dev/null || { echo "Error: Node.js is not available." >&2; exit 1; }
 command -v npm >/dev/null || { echo "Error: npm is not available." >&2; exit 1; }
 
-if [[ -f package-lock.json ]]; then
-  npm ci
+step_start=$SECONDS
+step() { echo; echo "==> $1 (+$((SECONDS - step_start))s so far)"; }
+
+# Reinstall dependencies only when package-lock.json changed since the last
+# successful install (npm ci wipes node_modules — the slowest step on shared hosting).
+# Force a clean install with FORCE_INSTALL=1.
+LOCK_STAMP="node_modules/.deploy-lock-hash"
+lock_hash="$( (cat package-lock.json 2>/dev/null || cat package.json) | cksum | cut -d' ' -f1)"
+if [[ "${FORCE_INSTALL:-0}" == "1" || ! -d node_modules || "$(cat "$LOCK_STAMP" 2>/dev/null)" != "$lock_hash" ]]; then
+  step "Installing dependencies"
+  if [[ -f package-lock.json ]]; then
+    npm ci --no-audit --no-fund
+  else
+    npm install --no-audit --no-fund
+  fi
+  echo "$lock_hash" > "$LOCK_STAMP"
 else
-  npm install
+  step "Dependencies unchanged — skipping install"
 fi
 
 if [[ "$RUN_DB_PUSH" == "1" ]]; then
+  step "Pushing database schema"
   npm run db:push
 fi
 
-npm run build
+# Type-checking is the slowest part of `next build` on a throttled CPU. It is
+# safe to skip on the server when the same commit already passed `npm run typecheck`.
+# Usage: SKIP_TYPECHECK=1 bash deploy-cpanel.sh
+step "Building (SKIP_TYPECHECK=${SKIP_TYPECHECK:-0})"
+NEXT_TELEMETRY_DISABLED=1 npm run build
+step "Build finished"
 
 STANDALONE="$APP_SOURCE/.next/standalone"
 if [[ ! -f "$STANDALONE/server.js" ]]; then
@@ -86,6 +106,7 @@ rm -f "$PUBLIC_DIR"/.env "$PUBLIC_DIR"/.env.* 2>/dev/null || true
 chmod 755 "$PUBLIC_DIR/server.js"
 
 echo
+echo "Done in $((SECONDS - step_start))s."
 echo "Deployment files installed at: $PUBLIC_DIR"
 echo "In cPanel Setup Node.js App, use:"
 echo "  Application root: $PUBLIC_DIR"

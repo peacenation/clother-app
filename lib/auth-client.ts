@@ -4,13 +4,17 @@ import { createAuthClient } from "better-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const authClient = createAuthClient({
-  // Absolute URL is required when this module is evaluated during SSR/prerender.
-  baseURL:
-    typeof window !== "undefined"
-      ? window.location.origin
-      : process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-});
+// Only create the client in the browser. On the server (SSR / build-time
+// prerender) there is no user session to read, and creating it there makes
+// every page fetch NEXT_PUBLIC_APP_URL/api/auth/get-session during
+// `next build` — slow or hanging when the live site is down mid-deploy.
+const isBrowser = typeof window !== "undefined";
+const authClient = isBrowser ? createAuthClient({ baseURL: window.location.origin }) : null;
+
+function client() {
+  if (!authClient) throw new Error("Auth client is only available in the browser");
+  return authClient;
+}
 
 export type ClotherSession = {
   user: {
@@ -27,6 +31,9 @@ export type ClotherSession = {
 };
 
 export function useSession() {
+  // isBrowser is constant per environment, so the hook call order is stable.
+  if (!authClient) return { session: null, loading: true, error: null };
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const state = authClient.useSession();
 
   return {
@@ -80,7 +87,7 @@ export function signIn(
   if (provider !== "email") {
     return Promise.reject(new Error("Unsupported sign-in method."));
   }
-  return unwrap(authClient.signIn.email(options));
+  return unwrap(client().signIn.email(options));
 }
 
 export function signUp(options: {
@@ -90,7 +97,7 @@ export function signUp(options: {
   callbackURL?: string;
 }) {
   return unwrap(
-    authClient.signUp.email({
+    client().signUp.email({
       email: options.email,
       password: options.password,
       name: options.name || options.email.split("@")[0],
@@ -100,5 +107,5 @@ export function signUp(options: {
 }
 
 export function signOut() {
-  return unwrap(authClient.signOut());
+  return unwrap(client().signOut());
 }
