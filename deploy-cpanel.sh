@@ -46,10 +46,13 @@ LOCK_STAMP="node_modules/.deploy-lock-hash"
 lock_hash="$( (cat package-lock.json 2>/dev/null || cat package.json) | cksum | cut -d' ' -f1)"
 if [[ "${FORCE_INSTALL:-0}" == "1" || ! -d node_modules || "$(cat "$LOCK_STAMP" 2>/dev/null)" != "$lock_hash" ]]; then
   step "Installing dependencies"
-  if [[ -f package-lock.json ]]; then
-    npm ci --no-audit --no-fund
+  # --include=dev: the build needs devDependencies even if NODE_ENV=production.
+  # cPanel's Node.js app (CloudLinux nodevenv) makes node_modules a symlink;
+  # `npm ci` would delete it, so use `npm install` there.
+  if [[ -f package-lock.json && ! -L node_modules ]]; then
+    npm ci --include=dev --no-audit --no-fund
   else
-    npm install --no-audit --no-fund
+    npm install --include=dev --no-audit --no-fund
   fi
   echo "$lock_hash" > "$LOCK_STAMP"
 else
