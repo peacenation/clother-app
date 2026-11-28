@@ -1,85 +1,88 @@
 "use client";
 
-import { useSession } from "../../../lib/auth-client";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useRoleGuard } from "../../../lib/auth-client";
+import { useProjects } from "@/lib/use-projects";
+import { fmtDate, projectTitle, STATUS_CLASS, STATUS_LABEL, type ProjectStatus } from "@/lib/project-ui";
 
-export default function ProjectPage() {
-  const { session } = useSession();
-  const [activeTab, setActiveTab] = useState("chat");
+const FILTERS: Array<{ key: "all" | ProjectStatus; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "awaiting_confirmation", label: "Awaiting confirmation" },
+  { key: "in_progress", label: "In progress" },
+  { key: "awaiting_approval", label: "Awaiting approval" },
+  { key: "completed", label: "Completed" },
+];
 
-  useEffect(() => {
-    if (!session || session.user.group !== "admin") {
-      // middleware handles redirect
-    }
-  }, [session]);
+export default function AdminProjectsPage() {
+  const { session } = useRoleGuard("admin");
+  const { projects, error } = useProjects(!!session);
+  const [filter, setFilter] = useState<"all" | ProjectStatus>("all");
 
-  if (!session || session.user.group !== "admin") return null;
+  const visible = useMemo(
+    () => (projects ?? []).filter((p) => filter === "all" || p.status === filter),
+    [projects, filter]
+  );
 
-  const tabs = [
-    { key: "chat", label: "Chat" },
-    { key: "brief", label: "Brief" },
-    { key: "quote", label: "Quote" },
-    { key: "files", label: "Files" },
-  ];
+  if (!session) return null;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="micro">Project</p>
-          <h1 className="serif text-2xl text-wine-900 mt-1">Champagne gold bespoke dress</h1>
-          <p className="text-muted text-sm mt-1">Client: Abie Johnson · Status: Awaiting approval</p>
-        </div>
-        <div className="flex gap-2">
-          <button className="text-xs font-bold text-wine px-3 py-1 rounded border border-line">
-            Edit project
-          </button>
-        </div>
+      <div>
+        <p className="micro">Projects</p>
+        <h1 className="serif text-2xl text-wine-900 mt-1">All projects</h1>
       </div>
 
-      <div className="flex gap-2 border-b border-line mb-6">
-        {tabs.map((t) => (
+      <div className="flex flex-wrap gap-2 border-b border-line">
+        {FILTERS.map((f) => (
           <button
-            key={t.key}
-            onClick={() => setActiveTab(t.key)}
+            key={f.key}
+            onClick={() => setFilter(f.key)}
             className={`px-4 py-2 text-xs font-bold border-b-2 transition ${
-              activeTab === t.key
-                ? "border-wine text-wine"
-                : "border-transparent text-muted hover:text-wine"
+              filter === f.key ? "border-wine text-wine" : "border-transparent text-muted hover:text-wine"
             }`}
           >
-            {t.label}
+            {f.label}
           </button>
         ))}
       </div>
 
-      {activeTab === "chat" && (
-        <div className="h-[600px] border border-line rounded-lg overflow-hidden flex flex-col">
-          <iframe
-            title="Project chat"
-            src="/admin/projects/placeholder/chat"
-            className="w-full h-full"
-            style={{ border: "none" }}
-          />
-          <p className="text-center text-muted mt-4 pt-4 border-t border-line">
-            Chat thread renders here — see <code>/admin/projects/[id]</code> for the live chat page.
-          </p>
-        </div>
-      )}
-      {activeTab === "brief" && (
-        <div className="bg-card border border-line rounded-lg p-6">
-          <p className="text-sm text-muted">Garment type: Evening dress · Occasion: December wedding</p>
-          <p className="mt-2 text-sm">Design notes: Champagne gold, modest neckline, floor length.</p>
-        </div>
-      )}
-      {activeTab === "quote" && (
-        <div className="bg-card border border-line rounded-lg p-6">
-          <p className="text-sm text-muted">Total: ₦416,900 · Deposit: ₦208,450 · Status: Sent</p>
-        </div>
-      )}
-      {activeTab === "files" && (
-        <div className="bg-card border border-line rounded-lg p-6">
-          <p className="text-sm text-muted">Reference images: 2 uploaded · Measurements: on file</p>
+      {error && <p className="text-danger text-sm">{error}</p>}
+      {!projects && !error && <p className="text-muted text-sm">Loading…</p>}
+      {projects && visible.length === 0 && <p className="text-muted text-sm">No projects in this view.</p>}
+
+      {visible.length > 0 && (
+        <div className="bg-card border border-line rounded-lg overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-line">
+                <th className="p-3 text-xs tracking-wider uppercase text-muted">Project</th>
+                <th className="p-3 text-xs tracking-wider uppercase text-muted">Client</th>
+                <th className="p-3 text-xs tracking-wider uppercase text-muted">Status</th>
+                <th className="p-3 text-xs tracking-wider uppercase text-muted">Needed by</th>
+                <th className="p-3 text-xs tracking-wider uppercase text-muted">Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((p) => (
+                <tr key={p.id} className="border-b border-line last:border-0 hover:bg-[#F8F3E8]">
+                  <td className="p-3">
+                    <Link href={`/admin/projects/${p.id}`} className="font-semibold text-wine-900 hover:underline">
+                      {projectTitle(p)}
+                    </Link>
+                  </td>
+                  <td className="p-3">{p.customerName || p.customerEmail}</td>
+                  <td className="p-3">
+                    <span className={`inline-flex px-2 py-1 rounded-full text-xs font-bold ${STATUS_CLASS[p.status]}`}>
+                      {STATUS_LABEL[p.status]}
+                    </span>
+                  </td>
+                  <td className="p-3 text-muted">{p.brief.deadline ? fmtDate(p.brief.deadline) : "—"}</td>
+                  <td className="p-3 text-muted">{fmtDate(p.updatedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

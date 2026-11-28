@@ -1,13 +1,12 @@
 "use client";
 
-import { useSession, signIn, signUp, signOut } from "../../lib/auth-client";
-import { useRouter, usePathname } from "next/navigation";
+import { useSession, signUp, homeFor, safeCallback } from "../../lib/auth-client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 export default function SignupPage() {
   const { session, loading } = useSession();
   const router = useRouter();
-  const pathname = usePathname();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -16,8 +15,8 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (session) {
-      const cb = new URLSearchParams(window.location.search).get("cb") || "/dashboard";
-      router.push(cb);
+      const cb = new URLSearchParams(window.location.search).get("cb");
+      router.replace(safeCallback(cb, homeFor(session.user.group)));
     }
   }, [session, router]);
 
@@ -65,20 +64,21 @@ export default function SignupPage() {
               email,
               password,
               name: name || undefined,
-              callbackURL: `${window.location.origin}/signup?cb=dashboard`,
+              // Where the email verification link lands (auto-signed-in).
+              callbackURL: "/dashboard",
             }).then(() => setStep("success")).catch((err) => {
               setStep("error");
-              setError(err?.message ?? "Something went wrong. Try again.");
+              setError(err instanceof Error && err.message ? err.message : "Something went wrong. Try again.");
             });
           }}>
             <label className="block">Full name</label>
             <input className="w-full border border-line rounded-sm p-3 mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Abie Johnson" />
 
             <label className="block mt-4">Email address</label>
-            <input className="w-full border border-line rounded-sm p-3 mt-1" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="abie@example.com" />
+            <input className="w-full border border-line rounded-sm p-3 mt-1" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="abie@example.com" />
 
             <label className="block mt-4">Password</label>
-            <input className="w-full border border-line rounded-sm p-3 mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+            <input className="w-full border border-line rounded-sm p-3 mt-1" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
 
             <p className="mt-4 text-xs muted">By continuing you agree to our terms and privacy policy.</p>
 
@@ -88,7 +88,7 @@ export default function SignupPage() {
           </form>
           <p className="mt-6 text-center">
             Already have an account?{" "}
-            <button className="btn btn-s mt-0" onClick={() => router.push("/login")}>Sign in</button>
+            <button type="button" className="btn btn-s mt-0" onClick={() => router.push("/login")}>Sign in</button>
           </p>
         </div>
       </div>

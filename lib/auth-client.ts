@@ -1,8 +1,18 @@
+"use client";
+
 import { createAuthClient } from "better-auth/react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
-const authClient = createAuthClient();
+const authClient = createAuthClient({
+  // Absolute URL is required when this module is evaluated during SSR/prerender.
+  baseURL:
+    typeof window !== "undefined"
+      ? window.location.origin
+      : process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+});
 
-type ClotherSession = {
+export type ClotherSession = {
   user: {
     id: string;
     email: string;
@@ -26,19 +36,51 @@ export function useSession() {
   };
 }
 
+export const homeFor = (group?: string) => (group === "admin" ? "/admin" : "/dashboard");
+
+// Only allow same-site relative callback paths (prevents open redirects).
+export function safeCallback(cb: string | null | undefined, fallback: string) {
+  return cb && cb.startsWith("/") && !cb.startsWith("//") ? cb : fallback;
+}
+
+// Client-side guard for role-restricted pages. Waits for the session to load,
+// sends signed-out users to /login and wrong-role users to their own home.
+// Returns the session only when it matches the required role.
+export function useRoleGuard(role: "customer" | "admin") {
+  const { session, loading } = useSession();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (loading) return;
+    if (!session) {
+      router.replace("/login?cb=" + encodeURIComponent(window.location.pathname));
+    } else if (session.user.group !== role) {
+      router.replace(homeFor(session.user.group));
+    }
+  }, [loading, session, role, router]);
+
+  return {
+    session: session && session.user.group === role ? session : null,
+    loading,
+  };
+}
+
+// better-auth returns { data, error } instead of throwing — normalise to throw
+// so callers' try/catch actually sees failures.
+async function unwrap<T>(p: Promise<{ data: T | null; error: { message?: string; status?: number } | null }>) {
+  const { data, error } = await p;
+  if (error) throw new Error(error.message || "Request failed");
+  return data as T;
+}
+
 export function signIn(
   provider: string,
-  options: {
-    email: string;
-    password: string;
-    callbackURL?: string;
-  }
+  options: { email: string; password: string; callbackURL?: string }
 ) {
   if (provider !== "email") {
     return Promise.reject(new Error("Unsupported sign-in method."));
   }
-
-  return authClient.signIn.email(options);
+  return unwrap(authClient.signIn.email(options));
 }
 
 export function signUp(options: {
@@ -47,14 +89,16 @@ export function signUp(options: {
   name?: string;
   callbackURL?: string;
 }) {
-  return authClient.signUp.email({
-    email: options.email,
-    password: options.password,
-    name: options.name || options.email.split("@")[0],
-    callbackURL: options.callbackURL,
-  });
+  return unwrap(
+    authClient.signUp.email({
+      email: options.email,
+      password: options.password,
+      name: options.name || options.email.split("@")[0],
+      callbackURL: options.callbackURL,
+    })
+  );
 }
 
 export function signOut() {
-  return authClient.signOut();
+  return unwrap(authClient.signOut());
 }

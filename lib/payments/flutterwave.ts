@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 // Flutterwave adapter — single payments provider for GBP + NGN.
 // Docs: developer.flutterwave.com. SANDBOX first: test secret keys only until Phase 0 gate passes.
 // Money rule: amounts in MINOR units (kobo/pence). Never auto-convert currencies.
@@ -59,5 +61,8 @@ export async function refund(transactionId: string | number, amountMinor?: numbe
 // Webhook guard: Flutterwave signs with the secret hash you set on the dashboard.
 export function verifyWebhookSignature(receivedHash: string | null) {
   const expected = process.env.FLW_WEBHOOK_HASH ?? "";
-  return !!receivedHash && !!expected && receivedHash === expected;
+  if (!receivedHash || !expected) return false;
+  const a = Buffer.from(receivedHash);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
 }

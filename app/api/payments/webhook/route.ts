@@ -1,28 +1,28 @@
+import { NextResponse } from "next/server";
+import { verifyWebhookSignature } from "@/lib/payments/flutterwave";
+import { settleTransaction } from "@/lib/payments/settle";
+
 export const dynamic = "force-dynamic";
 
-import { headers } from "next/headers";
-import { NextResponse } from "next/server";
-
-// Flutterwave webhook endpoint.
-// Verifies the webhook hash, then updates payment status in the database.
-// TODO: wire to Drizzle DB writes once DATABASE_URL is configured.
+// Flutterwave webhook endpoint. Verifies the shared secret hash, then
+// re-verifies the transaction with Flutterwave before updating the DB.
 export async function POST(req: Request) {
-  const headersList = headers();
-  const receivedHash = headersList.get("verif-hash");
-  const expectedHash = process.env.FLW_WEBHOOK_HASH;
-
-  if (!receivedHash || receivedHash !== expectedHash) {
+  if (!verifyWebhookSignature(req.headers.get("verif-hash"))) {
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 });
   }
 
-  const body = await req.json();
-  // Expected Flutterwave webhook payload includes: event.type, data.tx_ref, data.status, data.amount, data.currency
+  const payload = await req.json().catch(() => null);
+  const transactionId = payload?.data?.id;
+  if (!transactionId) {
+    return NextResponse.json({ received: true, ignored: "no transaction id" });
+  }
 
-  // TODO: 
-  // 1. Look up payment by providerRef (tx_ref)
-  // 2. Update payments table status based on data.status
-  // 3. If refund webhook, update refunds table
-  // 4. Return 200 quickly to acknowledge
-
-  return NextResponse.json({ received: true });
+  try {
+    const result = await settleTransaction(transactionId);
+    return NextResponse.json({ received: true, state: result.state });
+  } catch (err) {
+    console.error("Flutterwave webhook processing failed", err);
+    // Non-2xx makes Flutterwave retry later.
+    return NextResponse.json({ error: "Processing failed" }, { status: 500 });
+  }
 }

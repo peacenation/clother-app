@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_SOURCE="${APP_SOURCE:-/applications/clother-app}"
-PUBLIC_DIR="${PUBLIC_DIR:-/public_html}"
+APP_SOURCE="${APP_SOURCE:-/home/dejbyayodeji/applications/clother-app}"
+PUBLIC_DIR="${PUBLIC_DIR:-/home/dejbyayodeji/public_html}"
 RUN_DB_PUSH="${RUN_DB_PUSH:-0}"
 
 if [[ ! -d "$APP_SOURCE" ]]; then
@@ -72,9 +72,16 @@ copy_directory() {
 copy_directory "$STANDALONE" "$PUBLIC_DIR"
 
 # Next.js standalone output does not include public/static assets by default.
-mkdir -p "$PUBLIC_DIR/public" "$PUBLIC_DIR/.next/static"
-copy_directory "$APP_SOURCE/public" "$PUBLIC_DIR/public"
+mkdir -p "$PUBLIC_DIR/.next/static"
 copy_directory "$APP_SOURCE/.next/static" "$PUBLIC_DIR/.next/static"
+if [[ -d "$APP_SOURCE/public" ]]; then
+  mkdir -p "$PUBLIC_DIR/public"
+  copy_directory "$APP_SOURCE/public" "$PUBLIC_DIR/public"
+fi
+
+# Never copy .env files into a web-served directory. Server-side secrets must be
+# set as environment variables in cPanel → Setup Node.js App.
+rm -f "$PUBLIC_DIR"/.env "$PUBLIC_DIR"/.env.* 2>/dev/null || true
 
 chmod 755 "$PUBLIC_DIR/server.js"
 
@@ -84,4 +91,8 @@ echo "In cPanel Setup Node.js App, use:"
 echo "  Application root: $PUBLIC_DIR"
 echo "  Startup file: server.js"
 echo "  Application URL: dejbyayodeji.com"
+echo
+echo "Set these as environment variables in Setup Node.js App (not as files in $PUBLIC_DIR):"
+echo "  DATABASE_URL, BETTER_AUTH_SECRET, NEXT_PUBLIC_APP_URL, ZEPTOMAIL_*, MAIL_FROM,"
+echo "  R2_*, FLW_SECRET_KEY, FLW_WEBHOOK_HASH, FLW_BASE_URL"
 echo "Then restart the application and run: curl -I https://dejbyayodeji.com"

@@ -2,28 +2,31 @@
 
 import { useSession } from "../lib/auth-client";
 import { useEffect, useState } from "react";
-import { Bell, BellRing, Mail, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bell, BellRing, Mail } from "lucide-react";
 
 export default function NotificationBell() {
   const { session } = useSession();
+  const router = useRouter();
   const [notifications, setNotifications] = useState<Array<any>>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const userId = session?.user?.id;
   useEffect(() => {
-    if (!session?.user) return;
+    if (!userId) return;
     fetchNotifications();
-  }, [session]);
+    const timer = setInterval(fetchNotifications, 60_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   async function fetchNotifications() {
-    if (!session?.user) return;
-    setLoading(true);
     try {
-      const res = await fetch(
-        `/api/notifications?limit=10`,
-        { headers: { cookie: document.cookie } }
-      );
+      // Same-origin fetch sends the session cookie automatically.
+      const res = await fetch(`/api/notifications?limit=10`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setNotifications(data.notifications ?? []);
       setUnreadCount(data.unreadCount ?? 0);
@@ -67,10 +70,13 @@ export default function NotificationBell() {
         className="flex items-center gap-2 text-wine-700 hover:text-wine-900"
         aria-label="Notifications"
       >
-        <BellRing className={`w-5 h-5 ${unreadCount > 0 ? "animate-ping text-[#A83232]" : "text-wine-700"}`} />
-        <Bell className="w-5 h-5 text-wine-700" />
+        {unreadCount > 0 ? (
+          <BellRing className="w-5 h-5 text-[#A83232]" />
+        ) : (
+          <Bell className="w-5 h-5 text-wine-700" />
+        )}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-[#A83232] text-[card] text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+          <span className="absolute -top-1 -right-1 bg-[#A83232] text-card text-[10px] font-bold px-1.5 py-0.5 rounded-full">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -107,10 +113,11 @@ export default function NotificationBell() {
                 <div
                   key={n.id}
                   className="px-4 py-3 flex gap-3 group cursor-pointer hover:bg-[#F8F3E8]"
-                  onClick={() => {
-                    if (!n.read) markRead(n.id);
+                  onClick={async () => {
                     setOpen(false);
-                    if (n.link) window.location.href = n.link;
+                    // Await so the request isn't cancelled by the navigation.
+                    if (!n.read) await markRead(n.id).catch(() => {});
+                    if (n.link) router.push(n.link);
                   }}
                 >
                   {n.read ? (

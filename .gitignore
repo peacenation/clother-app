@@ -6,6 +6,7 @@ out/
 drizzle/meta/
 *.log
 *.zip
-*.backup
+*.backup*
 *.backup-before-fix
 .DS_Store
+*.tsbuildinfo

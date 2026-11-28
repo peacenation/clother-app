@@ -1,20 +1,11 @@
 "use client";
 
-import { useSession } from "../../lib/auth-client";
-import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useRoleGuard } from "../../lib/auth-client";
 
 export default function BookPage() {
-  const { session } = useSession();
-  const router = useRouter();
+  const { session } = useRoleGuard("customer");
 
-  useEffect(() => {
-    if (!session || session.user.group !== "customer") {
-      router.push("/login?cb=" + encodeURIComponent("/book"));
-    }
-  }, [session, router]);
-
-  if (!session || session.user.group !== "customer") return null;
+  if (!session) return null;
 
   return (
     <div className="max-w-md mx-auto px-6 py-12 space-y-6">

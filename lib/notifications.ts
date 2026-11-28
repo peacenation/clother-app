@@ -3,8 +3,9 @@
 // user prefs allow it.
 import { db } from "@/lib/db";
 import { notifications, userNotificationPrefs, user } from "@/drizzle/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, count, desc } from "drizzle-orm";
 import { sendMail } from "@/lib/email/zeptomail";
+import { escapeHtml } from "@/lib/html";
 
 export type NotificationType =
   | "new_message"
@@ -27,8 +28,8 @@ export async function createNotification(opts: {
 }
 
 export async function getUnreadCount(userId: string): Promise<number> {
-  const result = await db
-    .select({ count: notifications.id })
+  const [{ unread }] = await db
+    .select({ unread: count() })
     .from(notifications)
     .where(
       and(
@@ -36,7 +37,7 @@ export async function getUnreadCount(userId: string): Promise<number> {
         eq(notifications.read, false)
       )
     );
-  return result.length;
+  return unread;
 }
 
 export async function getNotifications(userId: string, limit = 20) {
@@ -44,7 +45,7 @@ export async function getNotifications(userId: string, limit = 20) {
     .select()
     .from(notifications)
     .where(eq(notifications.recipientId, userId))
-    .orderBy(notifications.createdAt)
+    .orderBy(desc(notifications.createdAt))
     .limit(limit);
 }
 
@@ -90,16 +91,6 @@ export async function getUserPrefsAndContact(userId: string) {
   return row;
 }
 
-const emailEnabledMap: Record<NotificationType, boolean> = {
-  new_message: true,
-  quote_sent: true,
-  quote_accepted: true,
-  payment_received: true,
-  booking_confirmed: true,
-  project_status_change: true,
-  support_case: true,
-};
-
 export function isEmailEnabled(
   type: NotificationType,
   prefs: Awaited<ReturnType<typeof getUserPrefsAndContact>>
@@ -114,7 +105,6 @@ export function isEmailEnabled(
     case "project_status_change": return prefs.emailBooking ?? true;
     case "support_case": return prefs.emailNewMessage ?? true;
   }
-  return true;
 }
 
 export async function sendNotificationEmail(
@@ -127,13 +117,13 @@ export async function sendNotificationEmail(
 ) {
   await sendMail({
     to,
-    subject: `Dej. by Ayodeji — ${title}`,
+    subject: `Dej. by Ayodeji — ${title.replace(/[\r\n]+/g, " ")}`,
     html: `
       <div style="font-family:Inter,sans-serif;color:#2B1D21;line-height:1.55">
         <p style="font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#97878A">Dej. by Ayodeji</p>
-        <h1 style="font-family:'Playfair Display',Georgia,serif;font-size:20px;color:#4B1F2E;margin:8px 0">${title}</h1>
-        <p style="font-size:14px">${body}</p>
-        ${link ? `<p><a href="${link}" style="color:#4B1F2E;font-weight:700">View in Dej. by Ayodeji</a></p>` : ""}
+        <h1 style="font-family:'Playfair Display',Georgia,serif;font-size:20px;color:#4B1F2E;margin:8px 0">${escapeHtml(title)}</h1>
+        <p style="font-size:14px">${escapeHtml(body)}</p>
+        ${link ? `<p><a href="${escapeHtml(link)}" style="color:#4B1F2E;font-weight:700">View in Dej. by Ayodeji</a></p>` : ""}
         <p style="font-size:11px;color:#97878A">Bespoke design · Thoughtfully made</p>
       </div>
     `,

@@ -79,7 +79,7 @@ export const projects = pgTable("projects", {
   id: uuid("id").defaultRandom().primaryKey(),
   customerId: text("customer_id").notNull().references(() => user.id),
   brief: jsonb("brief").$type<{
-    garmentType: string; occasion: string; style: string;
+    garmentType: string; occasion: string; style?: string;
     budgetMin?: number; budgetMax?: number; deadline?: string; description: string;
   }>().notNull(),
   status: projectStatus("status").default("awaiting_confirmation").notNull(),
