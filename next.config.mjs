@@ -14,6 +14,9 @@ const nextConfig = {
   }),
   // Self-hosted deployment
   output: "standalone",
+  // deploy-cpanel.sh builds into a separate folder and swaps it in afterwards,
+  // so the live site keeps serving the old build while the new one compiles.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Server deploys can skip the slow type-check step (run `npm run typecheck`
   // before pushing instead). Never skipped unless explicitly requested.
   typescript: { ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1" },

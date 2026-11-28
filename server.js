@@ -6,6 +6,7 @@ const hostname = '0.0.0.0';
 
 const app = next({
   dev: false,
+  dir: __dirname, // don't depend on the working directory Passenger starts in
   hostname,
   port
 });
